@@ -30,6 +30,7 @@ func ZAlgorithm(s string) []int {
 		i++
 
 	}
+	zArray[0] = len(s)
 	return zArray
 }
 
