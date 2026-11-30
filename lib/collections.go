@@ -12,6 +12,13 @@ type Deque[T any] struct {
 	size  int
 }
 
+func max(a, b int) int {
+	if a < b {
+		return b
+	}
+	return a
+}
+
 func NewDeque[T any](capacity ...int) *Deque[T] {
 	cap := 64
 	if len(capacity) > 0 {

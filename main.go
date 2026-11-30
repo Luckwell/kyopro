@@ -11,7 +11,7 @@ func main() {
 	defer fastout.Flush()
 
 	T := fastin.Int()
-	for range T {
+	for i := 0; i < T; i++ {
 		A := string(fastin.Bytes())
 		B := string(fastin.Bytes())
 		zarr := lib.ZAlgorithm(B + A + A)

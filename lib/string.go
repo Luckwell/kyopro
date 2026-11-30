@@ -5,6 +5,13 @@ type RLE struct {
 	Count int
 }
 
+func min(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
+}
+
 func ZAlgorithm(s string) []int {
 	zArray := make([]int, len(s))
 	i, j := 1, 0
