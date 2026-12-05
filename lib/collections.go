@@ -80,6 +80,10 @@ func (dq *Deque[T]) Get(i int) T {
 	return dq.buf[(dq.first+i)&(len(dq.buf)-1)]
 }
 
+func (dq *Deque[T]) Len() int {
+	return dq.size
+}
+
 // minimum heap
 type Lesser[T any] interface {
 	Less(other T) bool

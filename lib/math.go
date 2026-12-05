@@ -64,3 +64,17 @@ func Primes(N int) []int {
 	}
 	return ret
 }
+
+func Gcd(a, b int) int {
+	if a < b {
+		a, b = b, a
+	}
+	if a%b == 0 {
+		return b
+	}
+	return Gcd(b, a%b)
+}
+
+func Lcm(a, b int) int {
+	return a / Gcd(a, b) * b
+}
