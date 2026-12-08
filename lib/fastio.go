@@ -3,6 +3,7 @@ package lib
 import (
 	"bufio"
 	"io"
+	"strconv"
 )
 
 // Scanner provides zero-allocation reads directly from the byte stream.
@@ -163,4 +164,14 @@ func (w *Writer) PrintInt64(n int64) {
 		n /= 10
 	}
 	w.w.Write(buf[i:])
+}
+
+func (w *Writer) PrintFloat64(f float64, prec ...int) {
+	p := 10
+	if len(prec) > 0 {
+		p = prec[0]
+	}
+	var buf [64]byte
+	b := strconv.AppendFloat(buf[:0], f, 'f', p, 64)
+	w.w.Write(b)
 }
