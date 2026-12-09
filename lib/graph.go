@@ -48,13 +48,13 @@ func (s S) Less(other S) bool {
 
 type DijkstraGraph struct {
 	edges []Pair[int, S]
-	n, m  int
+	n     int
 }
 
 func NewDijkstraGraph(n, m int) *DijkstraGraph {
 	return &DijkstraGraph{
 		make([]Pair[int, S], 0, m),
-		n, m,
+		n,
 	}
 }
 
@@ -70,9 +70,9 @@ func (dg *DijkstraGraph) AddUndirectedEdge(a, b, weight int) {
 
 // O((N+M)log(N)) for getting shortest path using dijkstra
 func (dg *DijkstraGraph) Solve(start int) []int {
-	dist := make([]int, len(dg.edges))
+	dist := make([]int, dg.n)
 	for i := range dist {
-		dist[i] = 1 << 62
+		dist[i] = -1
 	}
 
 	csr := newcsr(dg.n, dg.edges)
@@ -86,7 +86,7 @@ func (dg *DijkstraGraph) Solve(start int) []int {
 			continue
 		}
 		for _, nxt := range csr.edges(s.dir) {
-			if dist[nxt.dir] <= s.weight+nxt.weight {
+			if dist[nxt.dir] <= s.weight+nxt.weight && dist[nxt.dir] != -1 {
 				continue
 			}
 			dist[nxt.dir] = s.weight + nxt.weight
@@ -94,6 +94,37 @@ func (dg *DijkstraGraph) Solve(start int) []int {
 		}
 	}
 	return dist
+}
+
+// O((N+M)log(N)) for getting shortest path using dijkstra
+func (dg *DijkstraGraph) SolveWithPrev(start int) ([]int, []int) {
+	dist := make([]int, dg.n)
+	prev := make([]int, dg.n)
+	for i := range dist {
+		dist[i] = -1
+		prev[i] = -1
+	}
+
+	csr := newcsr(dg.n, dg.edges)
+
+	pq := NewPriorityQueue[S](dg.n)
+	dist[start] = 0
+	pq.Push(S{0, start})
+	for pq.Len() > 0 {
+		s := pq.Pop()
+		if s.weight > dist[s.dir] {
+			continue
+		}
+		for _, nxt := range csr.edges(s.dir) {
+			if dist[nxt.dir] <= s.weight+nxt.weight && dist[nxt.dir] != -1 {
+				continue
+			}
+			dist[nxt.dir] = s.weight + nxt.weight
+			prev[nxt.dir] = s.dir
+			pq.Push(S{s.weight + nxt.weight, nxt.dir})
+		}
+	}
+	return dist, prev
 }
 
 type SCCGraph struct {
