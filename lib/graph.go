@@ -1,5 +1,42 @@
 package lib
 
+import "slices"
+
+type csr[T any] struct {
+	start []int
+	elist []T
+}
+
+type Pair[S, T any] struct {
+	first  S
+	second T
+}
+
+func (p *Pair[S, T]) Unpack() (S, T) {
+	return p.first, p.second
+}
+
+func newcsr[T any](n int, edges []Pair[int, T]) *csr[T] {
+	start := make([]int, n+1)
+	elist := make([]T, len(edges))
+	for _, e := range edges {
+		start[e.first+1]++
+	}
+	for i := 1; i < len(start); i++ {
+		start[i] += start[i-1]
+	}
+	counter := slices.Clone(start)
+	for _, e := range edges {
+		elist[counter[e.first]] = e.second
+		counter[e.first]++
+	}
+	return &csr[T]{start, elist}
+}
+
+func (g *csr[T]) edges(u int) []T {
+	return g.elist[g.start[u]:g.start[u+1]]
+}
+
 type S struct {
 	weight int
 	dir    int
@@ -10,36 +47,37 @@ func (s S) Less(other S) bool {
 }
 
 type DijkstraGraph struct {
-	edges [][]S
-	cnt   int
+	edges []Pair[int, S]
+	n, m  int
 }
 
-func NewDijkstraGraph(size int) *DijkstraGraph {
+func NewDijkstraGraph(n, m int) *DijkstraGraph {
 	return &DijkstraGraph{
-		make([][]S, size),
-		0,
+		make([]Pair[int, S], 0, m),
+		n, m,
 	}
 }
 
-// Add directed edge to graph
+// Amortized O(1) Add directed edge to graph
 func (dg *DijkstraGraph) AddEdge(a, b, weight int) {
-	dg.edges[a] = append(dg.edges[a], S{weight, b})
-	dg.cnt++
+	dg.edges = append(dg.edges, Pair[int, S]{a, S{weight, b}})
 }
 
 func (dg *DijkstraGraph) AddUndirectedEdge(a, b, weight int) {
-	dg.edges[a] = append(dg.edges[a], S{weight, b})
-	dg.edges[b] = append(dg.edges[b], S{weight, a})
-	dg.cnt++
+	dg.edges = append(dg.edges, Pair[int, S]{a, S{weight, b}})
+	dg.edges = append(dg.edges, Pair[int, S]{b, S{weight, a}})
 }
 
+// O((N+M)log(N)) for getting shortest path using dijkstra
 func (dg *DijkstraGraph) Solve(start int) []int {
 	dist := make([]int, len(dg.edges))
 	for i := range dist {
 		dist[i] = 1 << 62
 	}
 
-	pq := NewPriorityQueue[S](len(dg.edges) + dg.cnt)
+	csr := newcsr(dg.n, dg.edges)
+
+	pq := NewPriorityQueue[S](dg.n)
 	dist[start] = 0
 	pq.Push(S{0, start})
 	for pq.Len() > 0 {
@@ -47,7 +85,7 @@ func (dg *DijkstraGraph) Solve(start int) []int {
 		if s.weight > dist[s.dir] {
 			continue
 		}
-		for _, nxt := range dg.edges[s.dir] {
+		for _, nxt := range csr.edges(s.dir) {
 			if dist[nxt.dir] <= s.weight+nxt.weight {
 				continue
 			}
@@ -59,4 +97,90 @@ func (dg *DijkstraGraph) Solve(start int) []int {
 }
 
 type SCCGraph struct {
+	n     int
+	edges []Pair[int, int]
+}
+
+/*
+N: Number of vertex
+M: Number of Edges
+*/
+func NewSCCGraph(N int, M ...int) *SCCGraph {
+	cap := 64
+	if len(M) != 0 {
+		cap = M[0]
+	}
+	return &SCCGraph{
+		N, make([]Pair[int, int], 0, cap),
+	}
+}
+
+// O(1) if M is set else amortized O(1)
+func (scc *SCCGraph) AddEdge(a, b int) {
+	scc.edges = append(scc.edges, Pair[int, int]{a, b})
+}
+
+// O(N+M) SCC Decomposition
+func (scc *SCCGraph) Decomposition() *Pair[int, []int] {
+	g := newcsr(scc.n, scc.edges)
+	now_ord, group_num := 0, 0
+	vis := make([]int, 0, scc.n)
+	low := make([]int, scc.n)
+	ord := make([]int, scc.n)
+	for i := range ord {
+		ord[i] = -1
+	}
+	ids := make([]int, scc.n)
+	var dfs func(v int)
+	dfs = func(v int) {
+		ord[v] = now_ord
+		now_ord++
+		low[v] = ord[v]
+		vis = append(vis, v)
+		for _, to := range g.edges(v) {
+			if ord[to] == -1 {
+				dfs(to)
+				low[v] = min(low[v], low[to])
+			} else {
+				low[v] = min(low[v], ord[to])
+			}
+		}
+		if low[v] == ord[v] {
+			for {
+				u := vis[len(vis)-1]
+				vis = vis[:(len(vis) - 1)]
+				ord[u] = scc.n
+				ids[u] = group_num
+				if u == v {
+					break
+				}
+			}
+			group_num++
+		}
+	}
+	for i := range scc.n {
+		if ord[i] == -1 {
+			dfs(i)
+		}
+	}
+	for i := range ids {
+		ids[i] = group_num - 1 - ids[i]
+	}
+	return &Pair[int, []int]{group_num, ids}
+}
+
+func (scc *SCCGraph) NewGraph() [][]int {
+	group_num, ids := scc.Decomposition().Unpack()
+	counts := make([]int, group_num)
+	for _, x := range ids {
+		counts[x]++
+	}
+	groups := make([][]int, group_num)
+	for i := range groups {
+		groups[i] = make([]int, 0, counts[i])
+	}
+	for i := range scc.n {
+		groups[ids[i]] = append(groups[ids[i]], i)
+	}
+	return groups
 }
