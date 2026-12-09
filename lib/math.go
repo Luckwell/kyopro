@@ -2,6 +2,7 @@ package lib
 
 import "math"
 
+// O(logmod) for getting power of a
 func PowMod(a, b, mod int) int {
 	if mod == 0 {
 		mod = math.MaxInt
@@ -36,6 +37,7 @@ func Extgcd(a, b int, x, y *int) int {
 	return d
 }
 
+// O(NloglogN) for getting list of bool if the number is prime
 func Sieve(N int) []bool {
 	ret := make([]bool, N+1)
 	if N < 2 {
@@ -54,6 +56,7 @@ func Sieve(N int) []bool {
 	return ret
 }
 
+// O(NloglogN) for getting list of prime numbers
 func Primes(N int) []int {
 	isPrime := Sieve(N)
 	var ret []int
@@ -65,6 +68,7 @@ func Primes(N int) []int {
 	return ret
 }
 
+// O(log(max(a,b))) for getting gcd of a and b
 func Gcd(a, b int) int {
 	if a < b {
 		a, b = b, a
@@ -75,6 +79,7 @@ func Gcd(a, b int) int {
 	return Gcd(b, a%b)
 }
 
+// O(log(max(a,b))) for getting lcm of a and b
 func Lcm(a, b int) int {
 	return a / Gcd(a, b) * b
 }
