@@ -48,3 +48,14 @@ func (u *dsu) Same(a int, b int) bool {
 func (u *dsu) Size(a int) int {
 	return -u._parent[u.Leader(a)]
 }
+
+// returns every parents with time complexity of O(N)
+func (u *dsu) Leaders() []int {
+	var ret []int
+	for i, val := range u._parent {
+		if val < 0 {
+			ret = append(ret, i)
+		}
+	}
+	return ret
+}
