@@ -1,7 +1,5 @@
 package lib
 
-import "slices"
-
 type csr[T any] struct {
 	start []int
 	elist []T
@@ -25,7 +23,8 @@ func newcsr[T any](n int, edges []Pair[int, T]) *csr[T] {
 	for i := 1; i < len(start); i++ {
 		start[i] += start[i-1]
 	}
-	counter := slices.Clone(start)
+	counter := make([]int, n+1)
+	copy(counter, start)
 	for _, e := range edges {
 		elist[counter[e.first]] = e.second
 		counter[e.first]++
@@ -37,63 +36,94 @@ func (g *csr[T]) edges(u int) []T {
 	return g.elist[g.start[u]:g.start[u+1]]
 }
 
-type S struct {
-	weight int
+type S[T Ordered] struct {
+	weight T
 	dir    int
 }
 
-func (s S) Less(other S) bool {
+func (s S[T]) Less(other S[T]) bool {
 	return s.weight < other.weight
 }
 
-type DijkstraGraph struct {
-	edges []Pair[int, S]
-	n, m  int
+type DijkstraGraph[T Ordered] struct {
+	edges []Pair[int, S[T]]
+	n     int
 }
 
-func NewDijkstraGraph(n, m int) *DijkstraGraph {
-	return &DijkstraGraph{
-		make([]Pair[int, S], 0, m),
-		n, m,
+func NewDijkstraGraph[T Ordered](n, m int) *DijkstraGraph[T] {
+	return &DijkstraGraph[T]{
+		make([]Pair[int, S[T]], 0, m),
+		n,
 	}
 }
 
 // Amortized O(1) Add directed edge to graph
-func (dg *DijkstraGraph) AddEdge(a, b, weight int) {
-	dg.edges = append(dg.edges, Pair[int, S]{a, S{weight, b}})
+func (dg *DijkstraGraph[T]) AddEdge(a, b int, weight T) {
+	dg.edges = append(dg.edges, Pair[int, S[T]]{a, S[T]{weight, b}})
 }
 
-func (dg *DijkstraGraph) AddUndirectedEdge(a, b, weight int) {
-	dg.edges = append(dg.edges, Pair[int, S]{a, S{weight, b}})
-	dg.edges = append(dg.edges, Pair[int, S]{b, S{weight, a}})
+func (dg *DijkstraGraph[T]) AddUndirectedEdge(a, b int, weight T) {
+	dg.edges = append(dg.edges, Pair[int, S[T]]{a, S[T]{weight, b}})
+	dg.edges = append(dg.edges, Pair[int, S[T]]{b, S[T]{weight, a}})
 }
 
 // O((N+M)log(N)) for getting shortest path using dijkstra
-func (dg *DijkstraGraph) Solve(start int) []int {
-	dist := make([]int, len(dg.edges))
+func (dg *DijkstraGraph[T]) Solve(start int) []T {
+	dist := make([]T, dg.n)
 	for i := range dist {
-		dist[i] = 1 << 62
+		dist[i] = -1
 	}
 
 	csr := newcsr(dg.n, dg.edges)
 
-	pq := NewPriorityQueue[S](dg.n)
+	pq := NewPriorityQueue[S[T]](dg.n)
 	dist[start] = 0
-	pq.Push(S{0, start})
+	pq.Push(S[T]{0, start})
 	for pq.Len() > 0 {
 		s := pq.Pop()
 		if s.weight > dist[s.dir] {
 			continue
 		}
 		for _, nxt := range csr.edges(s.dir) {
-			if dist[nxt.dir] <= s.weight+nxt.weight {
+			if dist[nxt.dir] <= s.weight+nxt.weight && dist[nxt.dir] != -1 {
 				continue
 			}
 			dist[nxt.dir] = s.weight + nxt.weight
-			pq.Push(S{s.weight + nxt.weight, nxt.dir})
+			pq.Push(S[T]{s.weight + nxt.weight, nxt.dir})
 		}
 	}
 	return dist
+}
+
+// O((N+M)log(N)) for getting shortest path using dijkstra
+func (dg *DijkstraGraph[T]) SolveWithPrev(start int) ([]T, []int) {
+	dist := make([]T, dg.n)
+	prev := make([]int, dg.n)
+	for i := range dist {
+		dist[i] = -1
+		prev[i] = -1
+	}
+
+	csr := newcsr(dg.n, dg.edges)
+
+	pq := NewPriorityQueue[S[T]](dg.n)
+	dist[start] = 0
+	pq.Push(S[T]{0, start})
+	for pq.Len() > 0 {
+		s := pq.Pop()
+		if s.weight > dist[s.dir] {
+			continue
+		}
+		for _, nxt := range csr.edges(s.dir) {
+			if dist[nxt.dir] <= s.weight+nxt.weight && dist[nxt.dir] != -1 {
+				continue
+			}
+			dist[nxt.dir] = s.weight + nxt.weight
+			prev[nxt.dir] = s.dir
+			pq.Push(S[T]{s.weight + nxt.weight, nxt.dir})
+		}
+	}
+	return dist, prev
 }
 
 type SCCGraph struct {
@@ -158,7 +188,7 @@ func (scc *SCCGraph) Decomposition() *Pair[int, []int] {
 			group_num++
 		}
 	}
-	for i := range scc.n {
+	for i := range ord {
 		if ord[i] == -1 {
 			dfs(i)
 		}
@@ -179,7 +209,7 @@ func (scc *SCCGraph) NewGraph() [][]int {
 	for i := range groups {
 		groups[i] = make([]int, 0, counts[i])
 	}
-	for i := range scc.n {
+	for i := range ids {
 		groups[ids[i]] = append(groups[ids[i]], i)
 	}
 	return groups
