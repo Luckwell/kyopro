@@ -83,3 +83,59 @@ func Gcd(a, b int) int {
 func Lcm(a, b int) int {
 	return a / Gcd(a, b) * b
 }
+
+type Modulos struct {
+	facts, invfacts []int
+	mod             int
+}
+
+func NewModulos(mod int) *Modulos {
+	return &Modulos{
+		make([]int, 0), make([]int, 0),
+		mod,
+	}
+}
+
+func (m *Modulos) ensure(n int) {
+	if len(m.facts) <= n {
+		s := len(m.facts)
+		if cap(m.facts) <= n {
+			oldf := m.facts
+			oldi := m.invfacts
+			m.facts = make([]int, n+1, max(2*cap(m.facts), n+1))
+			m.invfacts = make([]int, n+1, cap(m.facts))
+			copy(m.facts, oldf)
+			copy(m.invfacts, oldi)
+		}
+		for i := s; i < n+1; i++ {
+			if len(m.facts) <= i {
+				m.facts = append(m.facts, 0)
+				m.invfacts = append(m.invfacts, 0)
+			}
+			if i == 0 {
+				m.facts[i] = 1
+			} else {
+				m.facts[i] = m.facts[i-1] * (i % m.mod) % m.mod
+			}
+		}
+		m.invfacts[len(m.facts)-1] = PowMod(m.facts[len(m.facts)-1], -1, m.mod)
+		for i := len(m.invfacts) - 2; i >= s; i-- {
+			m.invfacts[i] = m.invfacts[i+1] * ((i + 1) % m.mod) % m.mod
+		}
+	}
+}
+
+func (m *Modulos) GetFact(n int) int {
+	m.ensure(n)
+	return m.facts[n]
+}
+
+func (m *Modulos) GetInvFact(n int) int {
+	m.ensure(n)
+	return m.invfacts[n]
+}
+
+func (m *Modulos) GetBinom(n, k int) int {
+	m.ensure(n)
+	return m.facts[n] * m.invfacts[n-k] % m.mod * m.invfacts[k] % m.mod
+}

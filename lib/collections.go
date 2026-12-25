@@ -92,6 +92,10 @@ func (dq *Deque[T]) Buttom() T {
 	return dq.buf[dq.last]
 }
 
+func (dq *Deque[T]) Empty() bool {
+	return dq.size == 0
+}
+
 // minimum heap
 type Lesser[T any] interface {
 	Less(other T) bool
